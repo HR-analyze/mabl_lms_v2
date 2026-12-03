@@ -70,6 +70,7 @@ import {
 } from './_storage.js'
 import { env, envNumber } from './_env.js'
 import type { StoredObject } from './_storage.js'
+import { isValidOriginalPrice, originalPriceError } from '../src/types/coursePricing.js'
 import type {
   AdminUser,
   AppNotification,
@@ -1165,6 +1166,9 @@ async function getCourse(id: string): Promise<Course | undefined> {
 async function createCourse(req: ApiRequest, res: ApiResponse) {
   const sql = getSql()
   const body = parseBody(req) as Partial<Course>
+  if (body.originalPrice != null && !isValidOriginalPrice(body.price ?? NaN, body.originalPrice)) {
+    return res.status(400).json({ message: originalPriceError })
+  }
   const id = (body.id && String(body.id).trim()) || slugify(String(body.title ?? 'course'))
   const taken = await sql`SELECT id FROM courses`
   const ids = new Set(taken.map((r) => r.id as string))
@@ -1184,6 +1188,9 @@ async function updateCourse(id: string, req: ApiRequest, res: ApiResponse) {
   if (!rows[0]) return res.status(404).json({ message: 'Программа не найдена' })
   const patch = parseBody(req) as Partial<Course>
   const next = { ...(rows[0].data as Course), ...patch, id } as Course
+  if (next.originalPrice != null && !isValidOriginalPrice(next.price, next.originalPrice)) {
+    return res.status(400).json({ message: originalPriceError })
+  }
   await sql`UPDATE courses SET data = ${JSON.stringify(next)}::jsonb, updated_at = NOW() WHERE id = ${id}`
   return res.json(next)
 }

@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom'
 import type { Course } from '@/types'
+import { CoursePrice } from './CoursePrice'
 import { Button } from './ui/Button'
 import { ProgressBar } from './ui/ProgressBar'
 import { ArrowRight, Lock } from './ui/Icon'
 import { Badge } from './ui/Badge'
 import { courseFormatLabel } from '@/lib/labels'
-import { formatPrice, formatDuration, displayTitle, isFree, cn } from '@/lib/utils'
+import { formatDuration, displayTitle, isFree, cn } from '@/lib/utils'
 import { useCourses } from '@/context/CoursesContext'
 import { useProgress } from '@/context/ProgressContext'
 
@@ -96,7 +97,7 @@ export function CourseCard({ course, owned }: CourseCardProps) {
           </div>
         ) : (
           <div className="flex items-center justify-between gap-3 border-t border-ink-10 pt-4">
-            <span className="font-serif text-lg text-neft">{formatPrice(course.price)}</span>
+            <CoursePrice course={course} className="font-serif text-lg text-neft" />
             {isFree(course.price) ? (
               <Button to={`/checkout?course=${course.id}`} size="sm">
                 Получить доступ

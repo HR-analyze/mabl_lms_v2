@@ -15,6 +15,7 @@ import { useProgress } from '@/context/ProgressContext'
 import { usePurchases } from '@/context/PurchaseContext'
 import { useAuth } from '@/context/AuthContext'
 import { formatPrice, formatDuration, displayTitle, cn } from '@/lib/utils'
+import { CoursePrice } from '@/components/CoursePrice'
 import { courseFormatLabel } from '@/lib/labels'
 import type { Lesson } from '@/types'
 
@@ -374,7 +375,7 @@ export default function CourseDetailPage() {
                       </div>
                     )}
                     <p className="eyebrow mb-2">Стоимость</p>
-                    <p className="font-serif text-4xl font-light text-neft">{formatPrice(course.price)}</p>
+                    <CoursePrice course={course} className="font-serif text-4xl font-light text-neft" />
                     <p className="mt-2 text-sm text-ink-60">
                       {isAuthenticated
                         ? 'Полный доступ к материалам курса навсегда.'

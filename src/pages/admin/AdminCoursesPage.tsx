@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom'
+import { CoursePrice } from '@/components/CoursePrice'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Grid } from '@/components/ui/Icon'
 import { AdminPageHeader } from '@/components/admin/AdminUI'
 import { useCourses } from '@/context/CoursesContext'
 import { courseFormatLabel } from '@/lib/labels'
-import { formatPrice } from '@/lib/utils'
 
 /** Админ-панель: управление каталогом программ (список + действия). */
 export default function AdminCoursesPage() {
@@ -60,7 +60,7 @@ export default function AdminCoursesPage() {
                 </div>
                 <div className="text-sm text-ink-60 md:col-span-2">{course.level}</div>
                 <div className="whitespace-nowrap text-sm text-neft md:col-span-1 md:text-right">
-                  {formatPrice(course.price)}
+                  <CoursePrice course={course} />
                 </div>
                 <div className="flex flex-wrap gap-1 md:col-span-3 md:flex-nowrap md:justify-end">
                   <Button to={`/admin/courses/${course.id}`} variant="ghost" size="sm">

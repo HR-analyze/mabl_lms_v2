@@ -120,6 +120,8 @@ export interface Course {
   durationHours: number
   lessonsCount: number
   price: number
+  /** Цена до скидки. null явно снимает скидку при редактировании. */
+  originalPrice?: number | null
   /**
    * Прогресс в процентах (0–100) — ОБЩЕЕ для программы поле из админки.
    *

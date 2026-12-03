@@ -7,6 +7,7 @@ import { useCourses } from '@/context/CoursesContext'
 import { courseFormatLabel } from '@/lib/labels'
 import { cn } from '@/lib/utils'
 import type { Course, CourseFormat, CourseLevel } from '@/types'
+import { isValidOriginalPrice, originalPriceError } from '@/types/coursePricing'
 
 const FORMATS: CourseFormat[] = ['video', 'longread', 'scorm', 'course']
 const LEVELS: CourseLevel[] = ['Базовый', 'Продвинутый', 'Экспертный']
@@ -88,6 +89,10 @@ export default function AdminCourseEditPage() {
       setError('Укажите название программы.')
       return
     }
+    if (form.originalPrice != null && !isValidOriginalPrice(form.price, form.originalPrice)) {
+      setError(originalPriceError)
+      return
+    }
     const tags = tagsText
       .split(',')
       .map((t) => t.trim())
@@ -99,12 +104,16 @@ export default function AdminCourseEditPage() {
       tags,
     }
 
-    if (isNew) {
-      const newId = await addCourse(payload)
-      navigate(`/admin/courses/${newId}`)
-    } else {
-      await updateCourse(form.id, payload)
-      navigate('/admin/courses')
+    try {
+      if (isNew) {
+        const newId = await addCourse(payload)
+        navigate(`/admin/courses/${newId}`)
+      } else {
+        await updateCourse(form.id, payload)
+        navigate('/admin/courses')
+      }
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Не удалось сохранить программу.')
     }
   }
 
@@ -229,12 +238,25 @@ export default function AdminCourseEditPage() {
             value={String(form.lessonsCount)}
             onChange={(e) => set('lessonsCount', num(e.target.value))}
           />
+        </div>
+
+        <div className="grid gap-6 sm:grid-cols-2">
           <Input
-            label="Цена, ₽ (0 — бесплатно)"
+            label="Действующая цена, ₽ (0 — бесплатно)"
             type="number"
             min={0}
+            step="0.01"
             value={String(form.price)}
             onChange={(e) => set('price', num(e.target.value))}
+          />
+          <Input
+            label="Старая цена, ₽"
+            type="number"
+            min="0.01"
+            step="0.01"
+            value={form.originalPrice ?? ''}
+            onChange={(e) => set('originalPrice', e.target.value === '' ? null : num(e.target.value))}
+            hint="Отображается зачёркнутой. Для курса без скидки оставьте поле пустым."
           />
         </div>
 
