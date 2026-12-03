@@ -146,15 +146,28 @@ function pagePercent(parsed: ISpringPageState): number | null {
 }
 
 /**
- * Доля прохождения (0–100) из cmi.suspend_data пакета iSpring — по слайдам или
- * по страницам, в зависимости от формата, — или null, если состояние пустое
- * либо устроено иначе.
+ * Доля прохождения (0–100) из cmi.suspend_data. Поддерживаем два формата
+ * iSpring и состояние курса «От запроса к результату».
  */
+// В курсе «От запроса к результату» 10 модулей. Балл финального теста
+// хранится отдельно, последние 10% начисляются при переводе урока в passed.
+function aiCoursePercent(parsed: Record<string, unknown>): number | null {
+  if (
+    !parsed.reading || typeof parsed.reading !== 'object' ||
+    !Array.isArray(parsed.draft) || parsed.draft.length !== 20 ||
+    !Array.isArray(parsed.rubric) || parsed.rubric.length !== 6 ||
+    !Array.isArray(parsed.done) ||
+    !parsed.done.every((id) => typeof id === 'string' && /^m(?:[1-9]|10)$/.test(id))
+  ) return null
+
+  return new Set(parsed.done).size * 9
+}
+
 export function viewedPercentFromSuspendData(raw: string | undefined): number | null {
   if (!raw) return null
   const parsed = parseSuspendObject(raw)
   if (!parsed) return null
-  return slidePercent(parsed as ISpringSlideState) ?? pagePercent(parsed as ISpringPageState)
+  return slidePercent(parsed as ISpringSlideState) ?? pagePercent(parsed as ISpringPageState) ?? aiCoursePercent(parsed)
 }
 
 /** Прогресс из оценки: score.raw, приведённый к процентам по score.max. */
