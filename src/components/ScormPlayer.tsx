@@ -91,6 +91,7 @@ interface ScormPlayerProps {
   /** URL точки входа SCORM (res/index.html). */
   src: string
   title: string
+  fullPage?: boolean
   /** Идентификатор слушателя для cmi.core.student_id. */
   studentId?: string
   /** Имя слушателя для cmi.core.student_name. */
@@ -117,6 +118,7 @@ interface ScormPlayerProps {
 export function ScormPlayer({
   src,
   title,
+  fullPage = false,
   studentId = 'guest',
   studentName = 'Слушатель',
   storageKey,
@@ -126,12 +128,15 @@ export function ScormPlayer({
   onPersist,
 }: ScormPlayerProps) {
   const [running, setRunning] = useState(false)
-  // Загрузился ли документ пакета во фрейме. Плеер тянет несколько мегабайт
-  // скриптов, и пока они идут, фрейм пустой: без подписи это выглядит как
-  // сломанный курс, и человек уходит, не дождавшись запуска.
-  const [frameLoaded, setFrameLoaded] = useState(false)
+  const [open, setOpen] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
+  const [frameLoaded, setFrameLoaded] = useState(false)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const launcherRef = useRef<HTMLButtonElement>(null)
+  const flushRef = useRef<() => void>(() => {})
+  const launchUrl = new URL(src, window.location.href)
+  if (fullPage) launchUrl.searchParams.set('player', '2')
 
   // Колбэки читаются через ref: их пересоздание на каждый рендер не должно
   // перезапускать SCORM-сеанс и перезагружать iframe.
@@ -193,7 +198,11 @@ export function ScormPlayer({
     }
 
     const api: Scorm12Api = {
-      LMSInitialize: () => 'true',
+      LMSInitialize: () => {
+        finished = false
+        data['cmi.core.entry'] = data['cmi.suspend_data'] ? 'resume' : 'ab-initio'
+        return 'true'
+      },
       LMSFinish: () => {
         finished = true
         writeCache(storageKey, data)
@@ -238,6 +247,7 @@ export function ScormPlayer({
     const onHide = () => {
       if (document.visibilityState === 'hidden') flush()
     }
+    flushRef.current = flush
     window.addEventListener('pagehide', flush)
     document.addEventListener('visibilitychange', onHide)
 
@@ -245,80 +255,156 @@ export function ScormPlayer({
       window.removeEventListener('pagehide', flush)
       document.removeEventListener('visibilitychange', onHide)
       flush()
+      flushRef.current = () => {}
       if (syncTimer) clearTimeout(syncTimer)
       if (window.API === api) delete window.API
       setRunning(false)
     }
   }, [storageKey, studentId, studentName, stateReady])
 
-  // Новый сеанс или другой пакет — фрейм грузится заново.
   useEffect(() => {
     setFrameLoaded(false)
   }, [src, running])
 
   useEffect(() => {
+    if (!open) return
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = overflow }
+  }, [open])
+
+  const showLesson = useCallback(() => {
+    const dialog = dialogRef.current
+    if (!dialog || dialog.open) return
+    setFrameLoaded(false)
+    dialog.showModal()
+    setOpen(true)
+  }, [])
+
+  const closeLesson = useCallback(() => {
+    // К этому моменту значения уже записаны в SCORM API родительского окна.
+    flushRef.current()
+    setOpen(false)
+    launcherRef.current?.focus()
+  }, [])
+
+  useEffect(() => {
+    if (fullPage) return
     const onChange = () => setIsFullscreen(document.fullscreenElement === wrapRef.current)
     document.addEventListener('fullscreenchange', onChange)
     return () => document.removeEventListener('fullscreenchange', onChange)
-  }, [])
+  }, [fullPage])
 
   const toggleFullscreen = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen()
     else void wrapRef.current?.requestFullscreen()
   }, [])
 
-  return (
-    <div
-      ref={wrapRef}
-      className={cn(
-        'overflow-hidden border border-ink-10 bg-neft',
-        isFullscreen ? 'flex h-full w-full flex-col' : 'rounded-card',
-      )}
-    >
-      <div className="flex items-center justify-between gap-3 border-b border-wisdom/10 px-4 py-2.5">
-        <span className="truncate text-[0.72rem] uppercase tracking-wide text-wisdom/60">
-          {displayTitle(title)}
-        </span>
-        <div className="flex shrink-0 items-center gap-4">
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            className="inline-flex items-center gap-1.5 text-[0.72rem] uppercase tracking-wide text-wisdom/70 hover:text-wisdom"
-          >
-            {isFullscreen ? 'Свернуть' : 'На весь экран'}
-          </button>
-          <a
-            href={src}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-[0.72rem] uppercase tracking-wide text-wisdom/70 hover:text-wisdom"
-          >
-            Открыть в новой вкладке <ArrowUpRight width={14} height={14} />
-          </a>
+  if (!fullPage) {
+    return (
+      <div
+        ref={wrapRef}
+        className={cn(
+          'overflow-hidden border border-ink-10 bg-neft',
+          isFullscreen ? 'flex h-full w-full flex-col' : 'rounded-card',
+        )}
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-wisdom/10 px-4 py-2.5">
+          <span className="truncate text-[0.72rem] uppercase tracking-wide text-wisdom/60">
+            {displayTitle(title)}
+          </span>
+          <div className="flex shrink-0 items-center gap-4">
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className="inline-flex items-center gap-1.5 text-[0.72rem] uppercase tracking-wide text-wisdom/70 hover:text-wisdom"
+            >
+              {isFullscreen ? 'Свернуть' : 'На весь экран'}
+            </button>
+            <a
+              href={src}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-[0.72rem] uppercase tracking-wide text-wisdom/70 hover:text-wisdom"
+            >
+              Открыть в новой вкладке <ArrowUpRight width={14} height={14} />
+            </a>
+          </div>
+        </div>
+        <div className={cn('relative w-full bg-[#444c54]', isFullscreen ? 'flex-1' : 'aspect-video')}>
+          {running && (
+            <iframe
+              src={src}
+              title={title}
+              className="absolute inset-0 h-full w-full"
+              allow="fullscreen; autoplay"
+              allowFullScreen
+              onLoad={() => setFrameLoaded(true)}
+            />
+          )}
+          {running && !frameLoaded && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-wisdom/60">
+              Загружаем курс…
+            </div>
+          )}
+          {!running && (
+            <div className="absolute inset-0 flex items-center justify-center text-sm text-wisdom/60">
+              Загружаем ваш прогресс…
+            </div>
+          )}
         </div>
       </div>
-      <div className={cn('relative w-full bg-[#444c54]', isFullscreen ? 'flex-1' : 'aspect-video')}>
-        {running && (
-          <iframe
-            src={src}
-            title={title}
-            className="absolute inset-0 h-full w-full"
-            allow="fullscreen; autoplay"
-            allowFullScreen
-            onLoad={() => setFrameLoaded(true)}
-          />
-        )}
-        {running && !frameLoaded && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-wisdom/60">
-            Загружаем курс…
-          </div>
-        )}
-        {!running && (
-          <div className="absolute inset-0 flex items-center justify-center text-sm text-wisdom/60">
-            Загружаем ваш прогресс…
-          </div>
-        )}
+    )
+  }
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-ink-10 px-4 py-4">
+        <p className="min-w-0 font-semibold text-neft">{displayTitle(title)}</p>
+        <button
+          ref={launcherRef}
+          type="button"
+          className="rounded-token bg-ocean px-4 py-2 text-sm font-semibold text-white hover:brightness-110"
+          onClick={showLesson}
+        >
+          Открыть урок
+        </button>
       </div>
-    </div>
+      <dialog
+        ref={dialogRef}
+        onClose={closeLesson}
+        aria-label={displayTitle(title)}
+        className="fixed inset-0 m-0 h-[100dvh] w-full max-h-none max-w-none flex-col overflow-hidden border-0 bg-neft p-0 text-wisdom open:flex"
+      >
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-wisdom/10 px-4 py-2.5">
+          <span className="min-w-0 truncate text-sm">{displayTitle(title)}</span>
+          <button
+            autoFocus
+            type="button"
+            onClick={() => dialogRef.current?.close()}
+            className="shrink-0 rounded-token border border-wisdom/30 px-3 py-1.5 text-sm hover:bg-white/10"
+          >
+            К курсу
+          </button>
+        </header>
+        <div className="relative min-h-0 flex-1 bg-[#444c54]">
+          {open && running && (
+            <iframe
+              src={launchUrl.href}
+              title={title}
+              className="absolute inset-0 h-full w-full border-0"
+              allow="fullscreen; autoplay"
+              allowFullScreen
+              onLoad={() => setFrameLoaded(true)}
+            />
+          )}
+          {(!running || !frameLoaded) && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-wisdom/60" role="status">
+              {running ? 'Загружаем урок…' : 'Загружаем ваш прогресс…'}
+            </div>
+          )}
+        </div>
+      </dialog>
+    </>
   )
 }

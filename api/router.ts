@@ -2986,7 +2986,12 @@ async function serveScormFile(id: string, rel: string, req: ApiRequest, res: Api
     return scormErrorPage(res, `Файловое хранилище не настроено. Администратору: ${storageSetupHint()}`)
   }
 
-  const ok = await streamStorageObject(scormKey(id, rel), req, res, { contentType: scormMime(rel) })
+  // После замены пакета точка входа остаётся по тому же адресу. HTML должен
+  // перечитываться при открытии урока, чтобы загрузить ресурсы новой версии.
+  const ok = await streamStorageObject(scormKey(id, rel), req, res, {
+    contentType: scormMime(rel),
+    maxAge: /\.html?$/i.test(rel) ? 0 : undefined,
+  })
   if (ok) return
 
   console.error(`[scorm] файл «${rel}» пакета «${id}» отсутствует в хранилище`)

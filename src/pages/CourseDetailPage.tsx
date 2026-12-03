@@ -24,6 +24,7 @@ function LessonPlayer({
   student,
   scormState,
   stateReady,
+  fullPage,
   onScormStatus,
   onScormPersist,
 }: {
@@ -34,6 +35,7 @@ function LessonPlayer({
   scormState?: Record<string, string>
   /** Загружен ли прогресс с сервера — до этого пакет запускать нельзя. */
   stateReady: boolean
+  fullPage: boolean
   onScormStatus?: (s: ScormStatus) => void
   onScormPersist?: (cmi: Record<string, string>, s: ScormStatus) => void
 }) {
@@ -67,6 +69,7 @@ function LessonPlayer({
           storageKey={`mabl.scorm.${student.id}.${lesson.id}`}
           initialCmi={scormState}
           stateReady={stateReady}
+          fullPage={fullPage}
           onStatus={onScormStatus}
           onPersist={onScormPersist}
         />
@@ -258,6 +261,7 @@ export default function CourseDetailPage() {
                   student={{ id: user?.id ?? 'guest', name: user?.name || 'Слушатель' }}
                   scormState={activeScormState}
                   stateReady={stateReady}
+                  fullPage={course.id === 'ot-zaprosa-k-rezultatu-ii-s-nulya-rasshirennoe-izdanie'}
                   onScormStatus={handleScormStatus}
                   onScormPersist={handleScormPersist}
                 />
