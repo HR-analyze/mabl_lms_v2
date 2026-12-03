@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Container } from '@/components/ui/Section'
 import { Button } from '@/components/ui/Button'
@@ -18,6 +18,8 @@ import { formatPrice, formatDuration, displayTitle, cn } from '@/lib/utils'
 import { CoursePrice } from '@/components/CoursePrice'
 import { courseFormatLabel } from '@/lib/labels'
 import type { Lesson } from '@/types'
+
+const CourseDescription = lazy(() => import('@/components/CourseDescription'))
 
 /** Плейсхолдер плеера в зависимости от формата урока. */
 function LessonPlayer({
@@ -196,6 +198,12 @@ export default function CourseDetailPage() {
   const activeScormState = activeLesson
     ? courseLessons(course.id).find((l) => l.lessonId === activeLesson.id)?.cmi
     : undefined
+  const formattedDescription = course.description?.trimStart().startsWith('# ')
+  const description = formattedDescription ? (
+    <Suspense fallback={null}>
+      <CourseDescription text={course.description.trimStart()} checkoutPath={`/checkout?course=${course.id}`} />
+    </Suspense>
+  ) : null
 
   return (
     <div>
@@ -212,7 +220,7 @@ export default function CourseDetailPage() {
               </div>
               <h1 className="mt-5 font-serif text-4xl leading-tight md:text-5xl">{displayTitle(course.title)}</h1>
               <p className="mt-4 max-w-2xl text-lg text-wisdom/70">{course.subtitle}</p>
-              {course.description && (
+              {course.description && !formattedDescription && (
                 <p className="mt-4 max-w-3xl leading-relaxed text-wisdom/60">{course.description}</p>
               )}
               <div className="mt-6 flex flex-wrap gap-x-8 gap-y-2 text-sm text-wisdom/60">
@@ -292,6 +300,7 @@ export default function CourseDetailPage() {
         <div className="grid gap-12 lg:grid-cols-[1.5fr_0.9fr]">
           {/* Основная колонка */}
           <div className="space-y-12">
+            {!owned && description}
             {/* Программа */}
             <section>
               <h2 className="mb-5 font-serif text-2xl text-neft">Программа курса</h2>
@@ -335,6 +344,7 @@ export default function CourseDetailPage() {
               </div>
             </section>
 
+            {owned && description}
             {/* Обратная связь — тем, кому курс открыт (проверяет и сервер). */}
             {owned && (
               <FeedbackWidget targetType="course" targetId={course.id} title="Оцените курс" />
