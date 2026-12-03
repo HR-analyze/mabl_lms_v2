@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '@/api'
+import { CoursePrice } from '@/components/CoursePrice'
 import { Container } from '@/components/ui/Section'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -242,7 +243,7 @@ export default function CheckoutPage() {
               </dl>
               <div className="flex items-center justify-between border-t border-ink-10 pt-4">
                 <span className="text-sm uppercase tracking-wide text-ink-60">Итого</span>
-                <span className="font-serif text-2xl text-neft">{formatPrice(course.price)}</span>
+                <CoursePrice course={course} className="text-right font-serif text-2xl text-neft" />
               </div>
             </div>
           </div>
